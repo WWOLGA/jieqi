@@ -1,0 +1,19 @@
+{
+  "name": "SOTA-Jieqi 2.0",
+  "short_name": "SOTA-Jieqi",
+  "description": "Offline Jieqi (揭棋) AI engine powered by SOTA-Jieqi 2.0 NNUE in WebAssembly",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#1a1512",
+  "theme_color": "#2a1f19",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

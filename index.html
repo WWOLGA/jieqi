@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#231914" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SOTA-Jieqi" />
+  <title>SOTA-Jieqi 2.0 — Offline Jieqi Engine</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="loadingOverlay" class="overlay">
+    <div class="loading-card">
+      <div class="loading-seal">揭</div>
+      <h1>SOTA-Jieqi 2.0</h1>
+      <p class="loading-sub">Offline WebAssembly SIMD128 • W=768 NNUE</p>
+      <div class="progress-track"><div id="progressBar" class="progress-fill"></div></div>
+      <div id="progressText" class="progress-text">Starting engine...</div>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-seal">揭</span>
+        <div>
+          <div class="brand-title">SOTA-Jieqi 2.0</div>
+          <div class="brand-meta" id="engineBadge">WASM SIMD128 • Offline PWA</div>
+        </div>
+      </div>
+      <div class="mode-tabs" role="tablist">
+        <button id="tabPlay" class="tab-btn active" data-mode="play">Play vs AI</button>
+        <button id="tabAnalyze" class="tab-btn" data-mode="analyze">Analysis / Board</button>
+      </div>
+      <div class="top-actions">
+        <button id="btnSound" class="icon-btn" title="Toggle Sound">🔊</button>
+        <button id="btnSettings" class="icon-btn" title="Settings & Tools">⚙️</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Eval Bar -->
+      <div class="eval-column" aria-label="Evaluation">
+        <div class="eval-bar-outer">
+          <div id="evalBarRed" class="eval-bar-red" style="height:50%"></div>
+          <div id="evalLabelTop" class="eval-label eval-top"></div>
+          <div id="evalLabelBot" class="eval-label eval-bot">0.0</div>
+        </div>
+      </div>
+
+      <!-- Board Column -->
+      <section class="board-column">
+        <div class="player-strip" id="topPlayerStrip">
+          <div class="player-info">
+            <span class="side-dot" id="topDot"></span>
+            <span class="player-name" id="topName">Black (SOTA-Jieqi)</span>
+            <span class="turn-pill hidden" id="topTurnPill">Thinking...</span>
+          </div>
+          <div class="captured-strip" id="topCaptured"></div>
+        </div>
+
+        <div class="board-frame">
+          <svg id="boardSvg" viewBox="0 0 900 1000" role="img" aria-label="Jieqi board"></svg>
+          <div id="bannerToast" class="board-toast hidden"></div>
+        </div>
+
+        <div class="player-strip" id="botPlayerStrip">
+          <div class="player-info">
+            <span class="side-dot" id="botDot"></span>
+            <span class="player-name" id="botName">Red (You)</span>
+            <span class="turn-pill hidden" id="botTurnPill">Your turn</span>
+          </div>
+          <div class="captured-strip" id="botCaptured"></div>
+        </div>
+
+        <div class="action-bar">
+          <button id="btnNewGame" class="btn primary">New Game</button>
+          <button id="btnUndo" class="btn">Undo</button>
+          <button id="btnFlip" class="btn">Flip</button>
+          <button id="btnHint" class="btn accent">Hint</button>
+          <button id="btnStop" class="btn danger hidden">Stop</button>
+        </div>
+      </section>
+
+      <!-- Side Panel -->
+      <aside class="side-panel">
+        <!-- Quick Controls Card -->
+        <div class="card">
+          <div class="card-head">
+            <span>Match Settings</span>
+            <span id="statusPill" class="status-pill ready">Ready</span>
+          </div>
+          <div class="form-grid">
+            <label id="sideRow">
+              <span>Play As</span>
+              <select id="selPlayerSide">
+                <option value="w" selected>Red (First)</option>
+                <option value="b">Black (Second)</option>
+                <option value="none">AI vs AI</option>
+              </select>
+            </label>
+            <label>
+              <span>AI Strength</span>
+              <select id="selStrength">
+                <option value="mt:400">Bullet (0.4s)</option>
+                <option value="mt:1200" selected>Fast (1.2s)</option>
+                <option value="mt:2500">Club (2.5s)</option>
+                <option value="mt:5000">Master (5.0s)</option>
+                <option value="d:10">Fixed Depth 10</option>
+                <option value="d:12">Fixed Depth 12</option>
+              </select>
+            </label>
+            <label id="capRuleRow">
+              <span>Captured Dark</span>
+              <select id="selCapRule">
+                <option value="hidden" selected>Hidden (Standard)</option>
+                <option value="revealed">Revealed (Open)</option>
+              </select>
+            </label>
+            <label>
+              <span>Chase Rule</span>
+              <select id="selChaseRule">
+                <option value="1" selected>Default</option>
+                <option value="2">SkyRule</option>
+                <option value="0">None</option>
+              </select>
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" id="chkRoleHints" checked />
+            <span>Show movement-role hint on face-down pieces</span>
+          </label>
+        </div>
+
+        <!-- Engine Telemetry Card -->
+        <div class="card">
+          <div class="card-head">
+            <span>Engine Analysis</span>
+            <span id="engineSpeed" class="mono muted">—</span>
+          </div>
+          <div class="eval-summary">
+            <div id="evalBig" class="eval-big">0.00</div>
+            <div class="eval-meta">
+              <div id="evalDepth" class="mono">Depth —</div>
+              <div id="evalNodes" class="mono muted">Nodes —</div>
+            </div>
+          </div>
+          <div id="pvLine" class="pv-box mono">Principal variation will appear here.</div>
+        </div>
+
+        <!-- Hidden Dark Pools (Urns) Card -->
+        <div class="card">
+          <div class="card-head">
+            <span>Hidden Pools (Urn)</span>
+            <span id="noCapCounter" class="mono muted">80-ply: 0/80</span>
+          </div>
+          <div class="urn-section">
+            <div class="urn-title red-text">Red Hidden <span id="redDarkBadge" class="mono">(15)</span></div>
+            <div id="redUrnGrid" class="urn-grid"></div>
+          </div>
+          <div class="urn-section">
+            <div class="urn-title black-text">Black Hidden <span id="blackDarkBadge" class="mono">(15)</span></div>
+            <div id="blackUrnGrid" class="urn-grid"></div>
+          </div>
+        </div>
+
+        <!-- Move History Card -->
+        <div class="card moves-card">
+          <div class="card-head">
+            <span>Move History</span>
+            <span id="plyBadge" class="mono muted">0 plies</span>
+          </div>
+          <div id="moveList" class="move-list mono"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Reveal Picker Modal (Analysis / Real-Board Mode) -->
+  <div id="revealModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h2 id="revealTitle">Select Revealed Piece</h2>
+      <p id="revealSub" class="muted"></p>
+      <div id="revealButtons" class="reveal-grid"></div>
+      <div id="capRevealSection" class="cap-reveal-section hidden">
+        <div class="cap-reveal-label">Captured face-down piece identity (optional):</div>
+        <div id="capRevealButtons" class="cap-reveal-grid"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnRevealCancel" class="btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings / FEN / Bench Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2>Engine Tools &amp; FEN</h2>
+        <button id="btnCloseSettings" class="icon-btn">✕</button>
+      </div>
+
+      <div class="tool-block">
+        <label class="tool-label">Current Jieqi FEN</label>
+        <div class="fen-row">
+          <input id="fenInput" class="mono" type="text" spellcheck="false" />
+          <button id="btnCopyFen" class="btn">Copy</button>
+          <button id="btnLoadFen" class="btn primary">Load</button>
+        </div>
+        <p class="hint-text">Loading a custom FEN switches to Analysis / Real-Board mode.</p>
+      </div>
+
+      <div class="tool-block">
+        <label class="tool-label">Hash Table Size</label>
+        <div class="fen-row">
+          <select id="selHash">
+            <option value="16">16 MB (Low RAM)</option>
+            <option value="32" selected>32 MB (Recommended)</option>
+            <option value="64">64 MB (Desktop)</option>
+          </select>
+          <button id="btnClearHash" class="btn">Clear Hash</button>
+        </div>
+      </div>
+
+      <div class="tool-block">
+        <label class="tool-label">WASM SIMD128 Self-Test &amp; Benchmark</label>
+        <div class="fen-row">
+          <button id="btnBench8" class="btn accent">Run Bench (Depth 8)</button>
+          <button id="btnBench10" class="btn">Run Bench (Depth 10)</button>
+        </div>
+        <pre id="benchOut" class="bench-out mono">Click Run Bench to measure your device's WASM NPS and verify bit-exact parity (Depth 10 = 667,309 nodes).</pre>
+      </div>
+
+      <div class="tool-block muted small-info" id="netInfoText"></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
